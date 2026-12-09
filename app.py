@@ -17,6 +17,10 @@ messages.append({
 
 })
 
+#Safety Limit : the max no of model rounds for one user question
+MAX_STEPS = 5
+
+#chat loop starts here
 while True:
     user_input = input("\nAnand : ")
     if user_input.lower() in ["exit", "quit"]:
@@ -29,34 +33,46 @@ while True:
             }
     )
 
-    response = client.chat.completions.create(
-        model=os.getenv("MODEL"),
-        messages=messages,
-        tools=TOOLS,
-        
-    )
+    #chained tool calling
+    for step in range(MAX_STEPS):
+        response = client.chat.completions.create(
+            model=os.getenv("MODEL"),
+            messages=messages,
+            tools=TOOLS,
+            
+        )
 
-    msg = response.choices[0].message
+        msg = response.choices[0].message
 
-    if msg.tool_calls:
+        if not msg.tool_calls:
+            break
+
         messages.append(msg)
         for tool in msg.tool_calls:
             func_name = tool.function.name
-            func_args = json.loads(tool.function.arguments or "{}")
-            fn = FUNCTION_NAME_TO_FUNCTION_MAPPING[func_name]
-            result = fn(**func_args) #dict converted into arguments
+            func_args = {}
+            try:
+                func_args = json.loads(tool.function.arguments or "{}")
+                fn = FUNCTION_NAME_TO_FUNCTION_MAPPING[func_name]
+                result = fn(**func_args) #dict converted into arguments
+            except Exception as e:
+                result = f"Error while running {func_name} : {e}"
+
             messages.append({
                 "role":"tool",
                 "tool_id":tool.id,
                 "content":str(result)
             })
-        #second call to LLM API
-        response = client.chat.completions.create(
-                model=os.getenv("MODEL"),
-                messages=messages,
-                
+    else:
+        #Ran out of steps, the model never gave final answer.
+        fallback = "Sorry, I cannot finish this within the given limit."
+        messages.append({
+            "role":"assistant",
+            "content":fallback
+            }
         )
-        msg = response.choices[0].message
+        print("Assistant : " + fallback)
+        continue
 
 
 
