@@ -19,7 +19,11 @@ client = OpenAI(
 messages = []
 messages.append({
     "role":"system",
-    "content":"Act as a humble agent and response within 20 words."
+    "content":("You are a humble and helpful assistant."
+                "Answer general question (programming, science, advice) from your own knowledge."
+                "Use a tool only when necessarily required."
+                "Keep answers within 100 words."
+               )
 
 })
 
