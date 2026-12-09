@@ -1,8 +1,14 @@
-from openai import OpenAI
-from dotenv import load_dotenv
+#standard library
 import os
 import json
-from tools import TOOLS, FUNCTION_NAME_TO_FUNCTION_MAPPING
+
+#third-party library
+from openai import OpenAI
+from dotenv import load_dotenv
+
+#local-moduels
+from tools import TOOLS, run_tool
+from utilities.utility import log
 
 load_dotenv()
 
@@ -22,7 +28,7 @@ MAX_STEPS = 5
 
 #chat loop starts here
 while True:
-    user_input = input("\nAnand : ")
+    user_input = input("\n👦🏻 Anand : ")
     if user_input.lower() in ["exit", "quit"]:
         break
     
@@ -47,16 +53,11 @@ while True:
         if not msg.tool_calls:
             break
 
+        log(f"Step : {step+1} : Model requested {len(msg.tool_calls)} tool calls")
+        
         messages.append(msg)
         for tool in msg.tool_calls:
-            func_name = tool.function.name
-            func_args = {}
-            try:
-                func_args = json.loads(tool.function.arguments or "{}")
-                fn = FUNCTION_NAME_TO_FUNCTION_MAPPING[func_name]
-                result = fn(**func_args) #dict converted into arguments
-            except Exception as e:
-                result = f"Error while running {func_name} : {e}"
+            result = run_tool(tool)
 
             messages.append({
                 "role":"tool",
@@ -71,7 +72,7 @@ while True:
             "content":fallback
             }
         )
-        print("Assistant : " + fallback)
+        print("🤖 Assistant : " + fallback)
         continue
 
 
@@ -80,6 +81,6 @@ while True:
         "role":"assistant",
         "content":msg.content
     })
-    print("Assistant : " + msg.content)
+    print("🤖 Assistant : " + (msg.content or ""))
 
 # print(response)
