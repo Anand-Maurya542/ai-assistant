@@ -1,6 +1,8 @@
 from openai import OpenAI
 from dotenv import load_dotenv
 import os
+import json
+from tools import TOOLS, FUNCTION_NAME_TO_FUNCTION_MAPPING
 
 load_dotenv()
 
@@ -9,6 +11,11 @@ client = OpenAI(
     api_key=os.getenv("API_KEY")
 )
 messages = []
+messages.append({
+    "role":"system",
+    "content":"Act as a humble agent and response within 20 words."
+
+})
 
 while True:
     user_input = input("\nAnand : ")
@@ -24,14 +31,39 @@ while True:
 
     response = client.chat.completions.create(
         model=os.getenv("MODEL"),
-        messages=messages
+        messages=messages,
+        tools=TOOLS,
         
     )
 
+    msg = response.choices[0].message
+
+    if msg.tool_calls:
+        messages.append(msg)
+        for tool in msg.tool_calls:
+            func_name = tool.function.name
+            func_args = json.loads(tool.function.arguments or "{}")
+            fn = FUNCTION_NAME_TO_FUNCTION_MAPPING[func_name]
+            result = fn(**func_args) #dict converted into arguments
+            messages.append({
+                "role":"tool",
+                "tool_id":tool.id,
+                "content":str(result)
+            })
+        #second call to LLM API
+        response = client.chat.completions.create(
+                model=os.getenv("MODEL"),
+                messages=messages,
+                
+        )
+        msg = response.choices[0].message
+
+
+
     messages.append({
         "role":"assistant",
-        "content":response.choices[0].message.content
+        "content":msg.content
     })
-    print("Assistant : " + response.choices[0].message.content)
+    print("Assistant : " + msg.content)
 
 # print(response)
