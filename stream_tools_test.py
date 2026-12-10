@@ -47,7 +47,7 @@ for chunk in stream:
             obj.id = tc.id
         if tc.function and tc.function.name:
             obj.function.name += tc.function.name
-        if c.function and tc.function.arguments:
+        if tc.function and tc.function.arguments:
             obj.function.arguments += tc.function.arguments
 calls_list = []
 for key in sorted(calls):
