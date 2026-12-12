@@ -2,6 +2,7 @@ from datetime import datetime
 import requests
 from utilities.utility import log
 import json
+from rag import search
 
 
 def get_current_time():
@@ -15,6 +16,27 @@ def get_city_weather(city):
 
 def get_my_city():
     return "Prayagraj"
+
+def search_knowledge_base(query):
+    results = search(query, top_k=2)
+    log(f"🔧 search_knowledge_base({query})")
+
+    for r in results:
+        log(f"  ↳ {r['score']:.4f} - {r['source']} #{r['chunk_id']}...")
+
+    blocks = []
+    for r in results:
+        fileName = r['source']
+        chunk_id = r['chunk_id']
+        text = r['text']
+
+        header = f"Source: {fileName} | Chunk ID: {chunk_id}"
+        block = f"{header}\n{text}"
+        blocks.append(block)
+            
+
+    return "\n\n".join(blocks)
+
 
 TOOLS = [
     {
@@ -55,13 +77,32 @@ TOOLS = [
                 }
             }
         }
+    },
+    {
+        "type":"function",
+        "function":{
+            "name":"search_knowledge_base",
+            "description":"Searches the knowledge base for relevant information based on the provided query."
+                            "Returns the most relevant information from the knowledge base.",
+            "parameters":{
+                "type":"object",
+                "properties":{
+                    "query":{
+                        "type":"string",
+                        "description":"The query to search in the knowledge base."
+                    }
+                }
+            },
+            "required":["query"]
+        }
     }
 ]
 
 FUNCTION_NAME_TO_FUNCTION_MAPPING = {
     "get_current_time" : get_current_time,
     "get_city_weather":get_city_weather,
-    "get_my_city":get_my_city
+    "get_my_city":get_my_city,
+    "search_knowledge_base":search_knowledge_base
 }
 
 def run_tool(tool):
