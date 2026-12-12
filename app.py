@@ -10,6 +10,8 @@ from dotenv import load_dotenv
 #local-moduels
 from tools import TOOLS, run_tool
 from utilities.utility import log
+from memory import list_chats, load_chat, save_chat
+
 
 load_dotenv()
 
@@ -17,8 +19,8 @@ client = OpenAI(
     base_url=os.getenv("BASE_URL"), #ollama serve
     api_key=os.getenv("API_KEY")
 )
-messages = []
-messages.append({
+
+SYSTEM_PROMPT = {
     "role":"system",
     "content":("You are a helpful, humble assistant for Zorvex Technologies employees. "
         "Answer general questions (programming, science, advice) from your own knowledge. "
@@ -31,7 +33,14 @@ messages.append({
         "Keep answers under 100 words."
                )
 
-})
+}
+
+messages = [SYSTEM_PROMPT]
+chat_file_path = None  # Path to the current chat file, None means a new chat
+
+#Safety Limit : the max no of model rounds for one user question
+MAX_STEPS = 5
+
 
 def stream_chat(history):
     stream = client.chat.completions.create(
@@ -104,15 +113,71 @@ def build_tool_calls_payload(tool_calls):
     return payload
 
 
-#Safety Limit : the max no of model rounds for one user question
-MAX_STEPS = 5
+#Before starting the chat, offer the user to resume the last chat
+existing_chats = list_chats()
+if existing_chats:
+    last_chat = existing_chats[0]
+    answer = input(f"Do you want to resume the last chat from {last_chat['updated']}? (y/n) : ")
+    if answer.lower() == "y":
+        data = load_chat(last_chat["path"])
+        if data is not None:
+            messages = [SYSTEM_PROMPT] + data["messages"]
+            chat_file_path = last_chat["path"]
+            print(f"Resumed chat titled: {last_chat['title']} with {len(data['messages'])} messages.")
+
+
+def show_chats(chats):
+    print("\nSaved Chats:")
+    for i, chat in enumerate(chats, start=1):
+        print(f"{i}. {chat['title']} (Last updated: {chat['updated']}, Messages: {chat['count']})")
+    
 
 #chat loop starts here
 while True:
     user_input = input("\n👦🏻 Anand : ")
     if user_input.lower() in ["exit", "quit"]:
         break
-    
+
+    #now user can also give commands like, /new, /chats, /resume
+    command = user_input.strip().lower()
+    if command == "/new":
+        messages = [SYSTEM_PROMPT]
+        chat_file_path = None  # Reset the chat file path for a new chat
+        print("Started a new chat. The old one is still saved")
+        continue
+    elif command == "/chats":
+        existing_chats = list_chats()
+        if not existing_chats:
+            print("No saved chats found.")
+            continue
+        show_chats(existing_chats)
+        continue
+    elif command == "/resume":
+        chats = list_chats()
+        if not chats:
+            print("No saved chats found.")
+            continue
+        show_chats(chats)
+        choice = input("Enter the chat number to resume (Press enter to cancel): ")
+        choice = choice.strip()
+
+        if not choice:
+            print("Resume cancelled.")
+            continue
+
+        if not choice.isdigit() or not (1 <= int(choice) <= len(chats)):
+            print("Invalid choice. Please enter a valid chat number.")
+            continue
+        picked_chat = chats[int(choice) - 1]
+        data = load_chat(picked_chat["path"])
+        if data is not None:
+            print("Chat could not be loaded.")
+            continue
+        messages = [SYSTEM_PROMPT] + data["messages"]
+        chat_file_path = picked_chat["path"]
+        print(f"Resumed chat titled: {picked_chat['title']} with {len(data['messages'])} messages.")
+        continue
+
     messages.append(
             {
                         "role":"user",
@@ -152,11 +217,14 @@ while True:
             }
         )
         print("🤖 Assistant : " + fallback)
+        chat_file_path = save_chat(chat_file_path, messages[1:]) #save chat except system prompt
         continue
 
     messages.append({
         "role":"assistant",
         "content":full_response
     })
+
+    chat_file_path = save_chat(chat_file_path, messages[1:])
 
 # print(response)

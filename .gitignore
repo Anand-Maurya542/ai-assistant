@@ -35,3 +35,5 @@ chroma_db/
 .chroma/
 *.sqlite3
 *.db
+
+chat_history/
