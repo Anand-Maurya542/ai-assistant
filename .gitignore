@@ -27,3 +27,11 @@ dist/
 # IDE / editors
 .vscode/
 .idea/
+
+# ChromaDB / local vector stores
+chromaDdbStorage/
+chromaDbStorage/
+chroma_db/
+.chroma/
+*.sqlite3
+*.db
